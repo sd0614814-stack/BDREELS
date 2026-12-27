@@ -1,0 +1,6 @@
+{
+  "name": "bd6shorts",
+  "description": "Short-video social app with device-authorized profiles, 100 MB max local-device video uploads, and synced social feed metadata.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

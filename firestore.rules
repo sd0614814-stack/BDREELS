@@ -1,0 +1,353 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    // Verified root admin email (requires email_verified == true) OR trusted /admins/{uid} doc
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token && request.auth.token.email == 'sd0614814@gmail.com' &&
+         'email_verified' in request.auth.token && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.userId == adminUid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role == 'ADMIN' &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserAccount(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 32 &&
+        data.bio is string && data.bio.size() <= 200 &&
+        data.deviceCount is int && data.deviceCount >= 0 && data.deviceCount <= 100 &&
+        data.totalShorts is int && data.totalShorts >= 0 && data.totalShorts <= 100000 &&
+        data.localStorageBytes is int && data.localStorageBytes >= 0 && data.localStorageBytes <= 1099511627776 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 600)) &&
+        (!('lanServerUrl' in data) || (data.lanServerUrl is string && data.lanServerUrl.size() <= 250)) &&
+        (!('serverQuotaGb' in data) || (data.serverQuotaGb is int && data.serverQuotaGb >= 1 && data.serverQuotaGb <= 2000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDevice(data, userId, deviceId) {
+      return data.userId == userId &&
+        data.deviceId == deviceId &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 100 &&
+        data.manufacturer is string && data.manufacturer.size() >= 1 && data.manufacturer.size() <= 60 &&
+        data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+        data.androidVersion is string && data.androidVersion.size() >= 1 && data.androidVersion.size() <= 30 &&
+        data.status in ['AUTHORIZED', 'REVOKED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 32 &&
+        data.bio is string && data.bio.size() <= 200 &&
+        data.visibility in ['public', 'private'] &&
+        data.deviceVerified is bool &&
+        data.followersCount is int && data.followersCount >= 0 &&
+        data.shortsCount is int && data.shortsCount >= 0 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 600)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Strict 100 MB (104857600 bytes) & DEVICE_LOCAL enforcement
+    function isValidShort(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 32 &&
+        data.authorDisplayName is string && data.authorDisplayName.size() >= 1 && data.authorDisplayName.size() <= 60 &&
+        data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 280 &&
+        data.hashtags is list && data.hashtags.size() <= 8 && (data.hashtags.size() == 0 || data.hashtags[0] is string) &&
+        data.audioTitle is string && data.audioTitle.size() >= 1 && data.audioTitle.size() <= 100 &&
+        data.visibility in ['public', 'private'] &&
+        data.storageMode == 'DEVICE_LOCAL' &&
+        data.fileSizeBytes is int && data.fileSizeBytes > 0 && data.fileSizeBytes <= 104857600 &&
+        data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 600000 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 60 &&
+        data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 128 &&
+        data.localFileName is string && data.localFileName.size() >= 1 && data.localFileName.size() <= 140 &&
+        data.likesCount is int && data.likesCount >= 0 &&
+        data.commentsCount is int && data.commentsCount >= 0 &&
+        data.bookmarksCount is int && data.bookmarksCount >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComment(data, shortId) {
+      return data.shortId == shortId &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 32 &&
+        data.authorDisplayName is string && data.authorDisplayName.size() >= 1 && data.authorDisplayName.size() <= 60 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 300 &&
+        data.visibility == 'public' &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLike(data, userId, shortId) {
+      return data.userId == userId &&
+        data.shortId == shortId &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBookmark(data, userId, shortId) {
+      return data.userId == userId &&
+        data.shortId == shortId &&
+        data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 32 &&
+        data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 280 &&
+        data.fileSizeBytes is int && data.fileSizeBytes > 0 && data.fileSizeBytes <= 104857600 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFollow(data, userId, targetUserId) {
+      return data.userId == userId &&
+        data.targetUserId == targetUserId &&
+        data.targetHandle is string && data.targetHandle.size() >= 2 && data.targetHandle.size() <= 32 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- /users/{userId} (PII Isolated, Owner-Only) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll(['userId', 'displayName', 'handle', 'bio', 'deviceCount', 'totalShorts', 'localStorageBytes', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'displayName', 'handle', 'bio', 'avatarUrl', 'deviceCount', 'totalShorts', 'localStorageBytes', 'lanServerUrl', 'serverQuotaGb', 'createdAt', 'updatedAt']) &&
+        isValidUserAccount(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'avatarUrl', 'deviceCount', 'totalShorts', 'localStorageBytes', 'lanServerUrl', 'serverQuotaGb', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // Authorized Devices subcollection (Owner-Only)
+      match /devices/{deviceId} {
+        allow get: if isSignedIn() && isValidId(deviceId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(deviceId) &&
+          request.auth.uid == userId &&
+          incoming().keys().hasAll(['userId', 'deviceId', 'deviceName', 'manufacturer', 'model', 'androidVersion', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'deviceId', 'deviceName', 'manufacturer', 'model', 'androidVersion', 'status', 'createdAt', 'updatedAt']) &&
+          isValidDevice(incoming(), userId, deviceId);
+
+        allow update: if isSignedIn() &&
+          isValidId(deviceId) &&
+          request.auth.uid == userId &&
+          isValidDevice(incoming(), userId, deviceId) &&
+          incoming().userId == existing().userId &&
+          incoming().deviceId == existing().deviceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'status', 'androidVersion', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(deviceId) && request.auth.uid == userId;
+      }
+
+      // Per-user Likes subcollection
+      match /likes/{shortId} {
+        allow get: if isSignedIn() && isValidId(shortId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(shortId) &&
+          request.auth.uid == userId &&
+          incoming().keys().hasAll(['userId', 'shortId', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'shortId', 'createdAt']) &&
+          isValidLike(incoming(), userId, shortId);
+
+        allow delete: if isSignedIn() && isValidId(shortId) && request.auth.uid == userId;
+      }
+
+      // Per-user Bookmarks subcollection
+      match /bookmarks/{shortId} {
+        allow get: if isSignedIn() && isValidId(shortId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(shortId) &&
+          request.auth.uid == userId &&
+          incoming().keys().hasAll(['userId', 'shortId', 'authorHandle', 'caption', 'fileSizeBytes', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'shortId', 'authorHandle', 'caption', 'fileSizeBytes', 'createdAt']) &&
+          isValidBookmark(incoming(), userId, shortId);
+
+        allow delete: if isSignedIn() && isValidId(shortId) && request.auth.uid == userId;
+      }
+
+      // Per-user Following subcollection
+      match /following/{targetUserId} {
+        allow get: if isSignedIn() && isValidId(targetUserId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(targetUserId) &&
+          request.auth.uid == userId &&
+          incoming().keys().hasAll(['userId', 'targetUserId', 'targetHandle', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'targetUserId', 'targetHandle', 'createdAt']) &&
+          isValidFollow(incoming(), userId, targetUserId);
+
+        allow delete: if isSignedIn() && isValidId(targetUserId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- /admins/{adminUid} (Trusted Admin Roster) ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(adminUid) &&
+        incoming().keys().hasAll(['userId', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        isValidAdminRecord(incoming(), adminUid);
+
+      allow update: if isAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminRecord(incoming(), adminUid) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // --- /public_profiles/{userId} (No PII) ---
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isAdmin() || existing().visibility == 'public' || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.visibility == 'public' || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll(['userId', 'displayName', 'handle', 'bio', 'visibility', 'deviceVerified', 'followersCount', 'shortsCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'handle', 'bio', 'avatarUrl', 'visibility', 'deviceVerified', 'followersCount', 'shortsCount', 'createdAt', 'updatedAt']) &&
+        incoming().followersCount == 0 &&
+        incoming().shortsCount == 0 &&
+        isValidPublicProfile(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidPublicProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          // Action: Admin moderation (e.g., verify/unverify device badge)
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['deviceVerified', 'visibility', 'updatedAt'])) ||
+          // Action: Owner profile edit
+          (request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'avatarUrl', 'visibility', 'deviceVerified', 'shortsCount', 'updatedAt'])) ||
+          // Action: Follower count increment/decrement by +/- 1
+          (incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt']) &&
+            (incoming().followersCount == existing().followersCount + 1 || incoming().followersCount == existing().followersCount - 1))
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isAdmin() || request.auth.uid == userId);
+    }
+
+    // --- /shorts/{shortId} (Metadata Only, Max 100 MB, DEVICE_LOCAL) ---
+    match /shorts/{shortId} {
+      allow get: if isSignedIn() && isValidId(shortId) && (isAdmin() || existing().visibility == 'public' || existing().authorId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.visibility == 'public' || resource.data.authorId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidId(shortId) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().keys().hasAll(['authorId', 'authorHandle', 'authorDisplayName', 'caption', 'hashtags', 'audioTitle', 'visibility', 'storageMode', 'fileSizeBytes', 'durationMs', 'mimeType', 'deviceId', 'localFileName', 'likesCount', 'commentsCount', 'bookmarksCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['authorId', 'authorHandle', 'authorDisplayName', 'caption', 'hashtags', 'audioTitle', 'visibility', 'storageMode', 'fileSizeBytes', 'durationMs', 'mimeType', 'deviceId', 'localFileName', 'likesCount', 'commentsCount', 'bookmarksCount', 'createdAt', 'updatedAt']) &&
+        incoming().likesCount == 0 &&
+        incoming().commentsCount == 0 &&
+        incoming().bookmarksCount == 0 &&
+        isValidShort(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(shortId) &&
+        isValidShort(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().storageMode == existing().storageMode &&
+        incoming().fileSizeBytes == existing().fileSizeBytes &&
+        incoming().createdAt == existing().createdAt && (
+          // Action: Admin moderation
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'caption', 'hashtags', 'updatedAt'])) ||
+          // Action: Author edits metadata
+          (request.auth.uid == existing().authorId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'hashtags', 'audioTitle', 'visibility', 'updatedAt'])) ||
+          // Action: Like counter +/- 1
+          (existing().visibility == 'public' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)) ||
+          // Action: Comment counter +1 / -1
+          (existing().visibility == 'public' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+            (incoming().commentsCount == existing().commentsCount + 1 || incoming().commentsCount == existing().commentsCount - 1)) ||
+          // Action: Bookmark counter +/- 1
+          (existing().visibility == 'public' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['bookmarksCount', 'updatedAt']) &&
+            (incoming().bookmarksCount == existing().bookmarksCount + 1 || incoming().bookmarksCount == existing().bookmarksCount - 1))
+        );
+
+      allow delete: if isSignedIn() && isValidId(shortId) && (isAdmin() || existing().authorId == request.auth.uid);
+
+      // Comments subcollection
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(shortId) && isValidId(commentId) && (isAdmin() || existing().visibility == 'public' || existing().authorId == request.auth.uid);
+        allow list: if isSignedIn() && (isAdmin() || resource.data.visibility == 'public');
+
+        allow create: if isSignedIn() &&
+          isValidId(shortId) &&
+          isValidId(commentId) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().keys().hasAll(['shortId', 'authorId', 'authorHandle', 'authorDisplayName', 'text', 'visibility', 'createdAt']) &&
+          incoming().keys().hasOnly(['shortId', 'authorId', 'authorHandle', 'authorDisplayName', 'text', 'visibility', 'createdAt']) &&
+          isValidComment(incoming(), shortId) &&
+          exists(/databases/$(database)/documents/shorts/$(shortId));
+
+        allow delete: if isSignedIn() && isValidId(shortId) && isValidId(commentId) && (isAdmin() || existing().authorId == request.auth.uid);
+      }
+    }
+  }
+}

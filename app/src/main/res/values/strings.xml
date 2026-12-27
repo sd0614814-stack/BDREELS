@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">bd6shorts</string>
+    <string name="tagline">Short videos stored on your own phone</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="max_upload_badge">MAX 100 MB • PHONE STORAGE</string>
+    <string name="nav_feed">Feed</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_upload">Upload</string>
+    <string name="nav_storage">Storage</string>
+    <string name="nav_profile">Profile</string>
+    <string name="tab_for_you">For You</string>
+    <string name="tab_following">Following</string>
+    <string name="upload_title">Upload Short</string>
+    <string name="pick_video_button">Pick Video (Max 100 MB)</string>
+    <string name="publish_short_button">Publish to bd6shorts</string>
+    <string name="storage_title">Mobile Server &amp; Storage</string>
+    <string name="d_drive_honest_note">An Android app cannot create or mount a 20 GB server on your PC\'s D:\\ drive automatically. Run the companion server on your PC and connect via your LAN URL below.</string>
+    <string name="device_authorized_badge">Device Authorized</string>
+    <string name="hosted_on_creator_phone">Hosted on Creator\'s Phone</string>
+    <string name="sign_out">Sign Out</string>
+</resources>

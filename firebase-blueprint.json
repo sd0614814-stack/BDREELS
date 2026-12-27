@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Owner-private user account, preferences, and local storage summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "email": { "type": "string", "description": "Private Google account email (owner-only)." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "handle": { "type": "string", "description": "Public handle without spaces." },
+        "bio": { "type": "string", "description": "Short creator bio." },
+        "avatarUrl": { "type": "string", "description": "Optional avatar URL." },
+        "deviceCount": { "type": "integer", "description": "Count of registered devices." },
+        "totalShorts": { "type": "integer", "description": "Total shorts authored by this user." },
+        "localStorageBytes": { "type": "integer", "description": "Bytes of video stored on this user's own phone." },
+        "lanServerUrl": { "type": "string", "description": "Optional self-hosted LAN server URL for D: drive companion node." },
+        "serverQuotaGb": { "type": "integer", "description": "User-configured target quota in GB for local D: drive server node." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "handle", "bio", "deviceCount", "totalShorts", "localStorageBytes", "createdAt", "updatedAt"]
+    },
+    "AuthorizedDevice": {
+      "title": "AuthorizedDevice",
+      "description": "Authorized device registered under the signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "manufacturer": { "type": "string" },
+        "model": { "type": "string" },
+        "androidVersion": { "type": "string" },
+        "status": { "type": "string", "enum": ["AUTHORIZED", "REVOKED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceId", "deviceName", "manufacturer", "model", "androidVersion", "status", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public creator profile with no PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "handle": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "deviceVerified": { "type": "boolean" },
+        "followersCount": { "type": "integer" },
+        "shortsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "handle", "bio", "visibility", "deviceVerified", "followersCount", "shortsCount", "createdAt", "updatedAt"]
+    },
+    "ShortItem": {
+      "title": "ShortItem",
+      "description": "Short-video social metadata. Video binary stays strictly on uploader's phone storage (<= 100 MB).",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "authorDisplayName": { "type": "string" },
+        "caption": { "type": "string" },
+        "hashtags": { "type": "array" },
+        "audioTitle": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "storageMode": { "type": "string", "enum": ["DEVICE_LOCAL"] },
+        "fileSizeBytes": { "type": "integer", "description": "Must be > 0 and <= 104857600 (100 MB)." },
+        "durationMs": { "type": "integer" },
+        "mimeType": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "localFileName": { "type": "string" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "bookmarksCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorHandle", "authorDisplayName", "caption", "hashtags", "audioTitle", "visibility", "storageMode", "fileSizeBytes", "durationMs", "mimeType", "deviceId", "localFileName", "likesCount", "commentsCount", "bookmarksCount", "createdAt", "updatedAt"]
+    },
+    "ShortComment": {
+      "title": "ShortComment",
+      "description": "User comment on a short video.",
+      "type": "object",
+      "properties": {
+        "shortId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "authorDisplayName": { "type": "string" },
+        "text": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shortId", "authorId", "authorHandle", "authorDisplayName", "text", "visibility", "createdAt"]
+    },
+    "UserLike": {
+      "title": "UserLike",
+      "description": "Owner-scoped record of liked short IDs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "shortId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "shortId", "createdAt"]
+    },
+    "UserBookmark": {
+      "title": "UserBookmark",
+      "description": "Owner-scoped saved shorts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "shortId": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "caption": { "type": "string" },
+        "fileSizeBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "shortId", "authorHandle", "caption", "fileSizeBytes", "createdAt"]
+    },
+    "UserFollow": {
+      "title": "UserFollow",
+      "description": "Owner-scoped list of followed creators.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "targetHandle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetUserId", "targetHandle", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin role document controlling access to the bd6shorts Admin Console.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "role", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Owner-private account record with isolated email and storage preferences."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/AuthorizedDevice" },
+      "description": "Authorized device registry for the signed-in user."
+    },
+    "/users/{userId}/likes/{shortId}": {
+      "schema": { "$ref": "#/entities/UserLike" },
+      "description": "Shorts liked by the user."
+    },
+    "/users/{userId}/bookmarks/{shortId}": {
+      "schema": { "$ref": "#/entities/UserBookmark" },
+      "description": "Shorts saved/bookmarked by the user."
+    },
+    "/users/{userId}/following/{targetUserId}": {
+      "schema": { "$ref": "#/entities/UserFollow" },
+      "description": "Creators followed by the user."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public creator cards without PII."
+    },
+    "/shorts/{shortId}": {
+      "schema": { "$ref": "#/entities/ShortItem" },
+      "description": "Metadata for device-local short videos (max 100 MB each)."
+    },
+    "/shorts/{shortId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ShortComment" },
+      "description": "Public comments on shorts."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin roster; only verified root admin or existing admins can manage."
+    }
+  }
+}
